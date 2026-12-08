@@ -34,7 +34,7 @@ export const mutationSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rule.delete'), id }),
 ]);
 
-const collectorDevice = z.strictObject({
+export const collectorDeviceSchema = z.strictObject({
   mac,
   hostname: name.optional(),
   ip: z.string().max(45).refine(value => isIP(value) !== 0, 'Enter a valid IP address.').optional(),
@@ -59,7 +59,7 @@ const collectorEvent = z.strictObject({
 });
 
 export const collectorSchema = z.strictObject({
-  devices: z.array(collectorDevice).max(200).default([]),
+  devices: z.array(collectorDeviceSchema).max(200).default([]),
   events: z.array(collectorEvent).max(200).default([]),
 }).refine(batch => batch.devices.length + batch.events.length > 0, 'Provide a device or activity event.');
 

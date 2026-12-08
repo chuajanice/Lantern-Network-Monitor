@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { changeDemo, makeDemo } from '../lib/demo';
+import { confirmedDevices, readWatchedDevices } from '../lib/device-watch-config';
 import { confirmed, destinationKey } from '../lib/types';
 import { collectorSchema, limitedJson, mutationSchema } from '../lib/validation';
 
@@ -64,4 +65,26 @@ test('JSON requests enforce media type and byte limits', async () => {
   await assert.rejects(limitedJson(makeRequest('{}', 'text/plain'), 8), /application\/json/);
   await assert.rejects(limitedJson(makeRequest('{"long": 42}', 'application/json'), 4), /too large/);
   assert.deepEqual(await limitedJson(makeRequest('{"ok":true}', 'application/json'), 64), { ok: true });
+});
+
+test('device watch validates explicit private IP and MAC pairs', () => {
+  const ownPhone = { ip: '192.168.254.34', mac: '02-00-5E-10-00-21', hostname: 'My phone', kind: 'PHONE' };
+  const devices = readWatchedDevices(JSON.stringify([ownPhone]));
+  assert.deepEqual(devices, [{ ...ownPhone, mac }]);
+  assert.throws(() => readWatchedDevices(JSON.stringify([{ ...ownPhone, ip: '8.8.8.8' }])), /private IPv4/);
+  assert.throws(() => readWatchedDevices(JSON.stringify([{ ...ownPhone, ip: '192.168.254.0/24' }])), /private IPv4/);
+  assert.throws(() => readWatchedDevices(JSON.stringify([{ ...ownPhone, mac: 'missing' }])), /MAC address/);
+  assert.throws(() => readWatchedDevices(JSON.stringify([ownPhone, { ...ownPhone, ip: '192.168.254.41' }])), /unique IP and MAC/);
+  assert.throws(() => readWatchedDevices(JSON.stringify([ownPhone, { ...ownPhone, mac: '02:00:5e:10:00:22' }])), /unique IP and MAC/);
+  assert.throws(() => readWatchedDevices('invalid JSON'), /JSON array/);
+});
+
+test('device watch submits only confirmed devices and stores no activity events', () => {
+  const phone = { ip: '192.168.254.34', mac };
+  const laptop = { ip: '192.168.254.35', mac: '02:00:5e:10:00:22' };
+  const devices = readWatchedDevices(JSON.stringify([phone, laptop]));
+  const observations = confirmedDevices(devices, '["192.168.254.35","192.168.254.36"]', time);
+  assert.deepEqual(observations, [{ ...laptop, seenAt: time }]);
+  assert.deepEqual(collectorSchema.parse({ devices: observations }), { devices: observations, events: [] });
+  assert.deepEqual(confirmedDevices(devices, '[]', time), []);
 });

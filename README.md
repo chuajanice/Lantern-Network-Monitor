@@ -47,6 +47,23 @@ npm run dev
 
 Open [http://127.0.0.1:3000](http://127.0.0.1:3000) and sign in. Keep the dev server and collector endpoint bound to loopback. Match `LANTERN_ORIGIN` to the exact local address you open, including the port. The first version runs with local HTTP and no containers.
 
+## Automatically check your own devices on Windows
+
+Lantern can watch devices you explicitly configure while the app runs in live mode. It checks the local Windows network directly, without router credentials. Start with one device you own.
+
+1. On that device, open the current Wi-Fi connection details and find its local IPv4 address and the Wi-Fi MAC address shown for that network. If it uses a private Wi-Fi address, use that address.
+2. Add the following line to your existing `.env`. Replace the example addresses and display label with your own. For more devices, add comma-separated objects inside the same JSON array. You can also set an optional `model`.
+
+```dotenv
+LANTERN_WATCH_DEVICES='[{"ip":"192.168.254.123","mac":"02:11:22:33:44:55","hostname":"My phone","kind":"PHONE"}]'
+```
+
+3. Restart Lantern with `npm.cmd run dev` and open **Devices**. Keep the device awake during the first check.
+
+Lantern checks the configured addresses immediately after startup and waits 30 seconds between checks. A device is added or updated when it answers a ping and its local MAC matches the configuration. The **Recently seen** status expires five minutes after the last verified response. If the device's IP or private Wi-Fi MAC changes, update `.env` and restart. Some devices ignore ping. A missed check does not establish that the device disconnected.
+
+The built-in watcher sends observations directly to MySQL. It uses the existing database configuration and needs no collector token, additional migration, or separate terminal. These checks record device presence only.
+
 ## Import devices from a supported router
 
 For OpenWrt or another dnsmasq router, use its existing authorized shell or export a copy of its dnsmasq IPv4 leases. OpenWrt typically stores them at `/tmp/dhcp.leases`. On the computer running Lantern, set the same collector token in your terminal environment and pipe the lease file into the importer. A file import registers the MAC address, IP address, and available hostname. The lease alone provides no current presence signal. To refresh DHCP inventory, run the importer again with a fresh file.
