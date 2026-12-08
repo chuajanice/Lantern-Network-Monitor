@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum DeviceKind {
+  PHONE
+  LAPTOP
+  TABLET
+  TV
+  CONSOLE
+  OTHER
+}
+
+enum DestinationKind {
+  WEBSITE
+  APP
+}
+
+enum ActivityKind {
+  VISIT
+  APP_OPEN
+  DNS_LOOKUP
+}
+
+model Device {
+  id         String       @id @default(cuid())
+  mac        String       @unique @db.Char(17)
+  name       String?      @db.VarChar(80)
+  model      String?      @db.VarChar(100)
+  hostname   String?      @db.VarChar(100)
+  ip         String?      @db.VarChar(45)
+  kind       DeviceKind   @default(OTHER)
+  lastSeenAt DateTime?
+  archived   Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  activities Activity[]
+}
+
+model Destination {
+  id         String          @id @default(cuid())
+  key        String          @db.VarChar(253)
+  kind       DestinationKind
+  name       String          @db.VarChar(100)
+  activities Activity[]
+  rule       Rule?
+
+  @@unique([kind, key])
+}
+
+model Activity {
+  id            String       @id @default(cuid())
+  externalId    String       @unique @db.VarChar(120)
+  deviceId      String
+  destinationId String
+  kind          ActivityKind
+  occurredAt    DateTime
+  device        Device       @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  destination   Destination  @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+
+  @@index([occurredAt])
+  @@index([deviceId, occurredAt])
+  @@index([destinationId, occurredAt])
+}
+
+model Rule {
+  id            String      @id @default(cuid())
+  destinationId String      @unique
+  note          String      @default("") @db.VarChar(200)
+  enabled       Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+}
+
+model AdminSession {
+  tokenHash String   @id @db.Char(64)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
